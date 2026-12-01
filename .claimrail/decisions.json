@@ -253,7 +253,7 @@
       "picked": "10 任务抽样覆盖陷阱类别",
       "evidence": {
         "kind": "repo",
-        "ref": "README.md:106-110",
+        "ref": "README.md:115",
         "asserts": [
           "20-step budget"
         ]
