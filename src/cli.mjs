@@ -7,6 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { record, recordAnchor, rulesList, rulesText, invalidateRule, readLog, readDenied } from './store.mjs';
 import { gitToplevel } from './observe/git.mjs';
 import { web } from './commands/web.mjs';
+import { card } from './commands/card.mjs';
+import { status } from './commands/status.mjs';
+import { baselineCmd } from './commands/baseline.mjs';
 import { LEDGER_PATH, BASELINE_PATH, TEMPLATE_HASH_PATH } from './paths.mjs';
 import { TEMPLATE_TEXT, templateHash } from './template.mjs';
 import { parse, help, unknownCmd } from './args.mjs';
@@ -33,9 +36,9 @@ const AGENTS_BLOCK = [
   AGENTS_BEGIN,
   '## claimrail',
   '',
-  '动界面、文档、接口之前，先跑 `claimrail skill` 读协议（它从安装包自身打印，不依赖本仓库的 node_modules），',
-  '写 `.claimrail/decisions.json` 申报分叉与证据；',
-  '交付前跑 `claimrail check`——结构不合规先修申报，红的不许交。',
+  '先跑 `claimrail skill` 读协议（它从安装包自身打印，不依赖本仓库的 node_modules）。',
+  '关键决策（高代价/不可逆/用户可见）用 `claimrail card <卡片.json>` 做单页复核；',
+  '普通重构/bugfix/测试不加载；设计批次/发布前收口才用 `.claimrail/decisions.json` 跑 `claimrail check`。',
   '命令不存在时：到 claimrail 源码目录 npm link，或用 node 直接跑它的 src/cli.mjs。',
   AGENTS_END,
 ].join('\n');
@@ -161,7 +164,7 @@ export async function invalidateCmd({ cwd = process.cwd(), key } = {}) {
   }
 }
 
-const HANDLERS = { init, check, web, hook, record: recordCmd, rules: rulesCmd, invalidate: invalidateCmd, skill, help, unknown: unknownCmd };
+const HANDLERS = { init, check, card, status, baseline: baselineCmd, web, hook, record: recordCmd, rules: rulesCmd, invalidate: invalidateCmd, skill, help, unknown: unknownCmd };
 
 // 主模块判断必须比真实路径：Windows 上 pnpm 把包装成 junction、POSIX 上 npm bin 是 symlink，
 // Node 按 realpath 解析主模块而 argv[1] 保留链接路径——字符串相等永远不成立，CLI 静默 exit 0。

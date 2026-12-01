@@ -8,7 +8,7 @@ A *claim* is what the AI says it did: it verified the design, checked the screen
 
 When the spec isn't finished, an AI still has to output *something* — so it outputs the most common thing it has seen. What you get back looks like a finished decision. The fork in the road was taken, and nothing records that a fork ever existed.
 
-claimrail closes the gate before delivery. The AI must first write a decision ledger (which forks it hit, what the options were, which it picked, and on what grounds). A program computes the cost of each change and re-visits every claimed piece of evidence. If the check fails, nothing ships.
+claimrail appears only for **key decisions** (high-cost, irreversible, user-visible): a single-page card records the fork, options, choice, and grounds, and a program re-verifies the evidence. Only design batches or pre-release closeout use the full ledger and delivery gate.
 
 It does not make AI tasteful. It stops AI from passing off guesses as evidence.
 
@@ -36,7 +36,10 @@ Then use `claimrail`; from a repo checkout, `node src/cli.mjs` works the same:
 
 ```bash
 claimrail init              # ledger template + AGENTS.md pointer + baseline
+claimrail card .claimrail/cards/2026-12-01-scroll.json   # single-page key decision card (1–20 forks)
 claimrail check             # pre-delivery check; exit 0 lets it through; an untouched ledger template blocks
+claimrail status            # ledger health: fork count / baseline age / last delivery / card count
+claimrail baseline advance  # advance baseline after a batch (refuses a dirty worktree by default)
 claimrail web --url http://127.0.0.1:5173/   # two viewports, five geometry checks (needs playwright)
 claimrail record --key ui.spacing --what "no overlay scrollbars" --why "covers right-aligned bubbles"
 claimrail rules             # current rules + raw rejections + provenance
@@ -45,9 +48,11 @@ claimrail skill             # print the protocol; works in any target repo (no n
 claimrail --help            # all commands and flags
 ```
 
+**Lightweight mode is the default**: `claimrail card` handles a single page of key decisions — no repo-wide undeclared check, no baseline requirement, no Stop hook. 1–3 forks is ideal; 20 is the cap. Only design batches (`ui-new` / `docs-new` / `api-design`) or pre-release closeout use `.claimrail/decisions.json` + `claimrail check`.
+
 `check --json` prints the same verdict as structured JSON (for hosts and scripts) — the text is a view of that one decision, not a second calculation.
 
-`check` does not touch the network by default. The `precedent` and `web` **evidence kinds** (not the `web` command) need real re-fetching, so they require `--allow-net` — an explicit outbound request.
+`check` does not touch the network by default. `card` doesn't either. The `precedent` and `web` **evidence kinds** (not the `web` command) need real re-fetching, so they require `--allow-net` — an explicit outbound request.
 
 `web` depends on Playwright (an optional peer dependency). Without it, `web` fails loudly rather than pretending to have checked.
 

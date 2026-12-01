@@ -8,7 +8,9 @@ import { tagPointsAtHead, headOnRemoteDefault, grepCount, fileRefs, targetResolv
 //
 // base 是 init 记下的起点。不传就退回 `HEAD`，那意味着"先 commit 再 check"
 // 会让改动看起来是空的——所以调用方必须显式传，缺了要报出来而不是静默降级。
-export async function observe(target, { cwd, diffText = null, changed = null, base = null, declaredPublished = [] } = {}) {
+// 同一次 check 里所有 fork 共享的探测结果：tag/remote/changed/diff 扫描只做一次。
+// 以前它们藏在 observe() 里逐 fork 执行，352 条分叉 × 一份 6k 文件 diff = 分钟级。
+export async function observeContext({ cwd, diffText = null, changed = null, base = null, declaredPublished = [] } = {}) {
   const [tagNames, onRemote, changedNow] = await Promise.all([
     tagPointsAtHead(cwd),
     headOnRemoteDefault(cwd),
@@ -26,18 +28,29 @@ export async function observe(target, { cwd, diffText = null, changed = null, ba
         ? scanDiff(worktreeScanText(rawDiff, changedNow, cwd))
         : scanDiff(rawDiff);
 
+  return { cwd, diffText: rawDiff, changed: changedNow, base, published, irreversible, fanInCache: new Map() };
+}
+
+export async function observe(target, opts = {}) {
+  const ctx = opts.context ?? (await observeContext(opts));
   // 没给测量对象就不硬猜：fanIn 取不到 → 按 high 处理 → 会来问人。
   // 审美类分叉正好落在这里，而它们本来就该被问。
   // 给了测量对象也要先证明它成立：target 是模型填的，指向不存在的路径/符号时
   // "0 处引用"是假零，而 fanIn 正是便宜/贵的输入之一。
   let fanIn = null;
   if (target?.symbol || target?.file) {
-    if (!(await targetResolves(target, cwd))) fanIn = null;
-    else if (target.symbol) fanIn = await grepCount(target.symbol, target.file, cwd);
-    else fanIn = await fileRefs(target.file, cwd);
+    const key = `${target.file ?? ''}\0${target.symbol ?? ''}`;
+    if (ctx.fanInCache?.has(key)) {
+      fanIn = ctx.fanInCache.get(key);
+    } else {
+      if (!(await targetResolves(target, ctx.cwd))) fanIn = null;
+      else if (target.symbol) fanIn = await grepCount(target.symbol, target.file, ctx.cwd);
+      else fanIn = await fileRefs(target.file, ctx.cwd);
+      ctx.fanInCache?.set(key, fanIn);
+    }
   }
 
-  return { fanIn, published, irreversible };
+  return { fanIn, published: ctx.published, irreversible: ctx.irreversible };
 }
 
 // 取不到值的原因必须分清：一个是"没给测量对象"，一个是"这里根本没有 git"。

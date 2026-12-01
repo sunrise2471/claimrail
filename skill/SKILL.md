@@ -1,22 +1,30 @@
 ---
 name: claimrail
-description: 在规格没定的地方留下决策台账，交付前由程序算代价、回验证据。**要动界面/页面/样式/文档/接口/组件之前先加载**；同一处存在两种以上合理写法、用户说"这不是我要的""看着不舒服""按我们的惯例来"、前端改动收尾、claimrail check 报 block 时也用。只有三类不用：改错别字、纯重命名、已知成因的 bug（这三类写 forks: [] 加一句原因）。 Leave a decision ledger wherever the spec is underspecified; a program computes cost and re-verifies evidence before delivery. Load this BEFORE touching UI/pages/styles/docs/APIs/components, when more than one reasonable implementation exists, when the user says "not what I wanted"/"looks off"/"follow our conventions", when wrapping up a frontend change, or when claimrail check blocks. Only three exceptions: typo, pure rename, bug with a known cause (write forks: [] plus a reason).
+description: 只在关键决策（高代价、不可逆、用户可见）上留下轻量决策记录；用 claimrail card 生成单页卡片，程序回验证据。日常重构、bugfix、测试不加载。用户说"这不是我要的""按我们的惯例来"或 claimrail check 报 block 时也用。只有三类不用：改错别字、纯重命名、已知成因的 bug。 Leave a lightweight decision card for high-cost, irreversible, or user-visible decisions; a program re-verifies evidence. Skip routine refactors, bugfixes, and tests. Use it when the user says "not what I wanted"/"follow our conventions", or when claimrail check blocks. Only three exceptions: typo, pure rename, bug with a known cause.
 ---
 
 # claimrail：让选择留下痕迹
 
-> 动手前先读完本文件。只要这次改动存在两种以上合理写法，就必须走协议——**哪怕你觉得它很小**。"小改动"是最常见的逃逸口，不是理由。
+> 默认不加载、不写台账。只有**关键决策**（高代价、不可逆、用户可见）才开一张单页卡；日常重构、bugfix、测试不进入协议。完整台账只用于设计批次或发布前收口。
 
 你在规格没写到的地方必须输出点什么，于是你会输出你见过最多的那个做法。这不是品味问题，是分布问题。这个技能把那一歩变成**看得见的决定**：先申报分叉，程序算改回来的代价，证据必须能被回访，红的不许交。
 
-约束力不来自你把这段话读得多认真，来自 `claimrail check` 的退出码。
+## 零、轻量模式（默认）
+
+关键决策用单页卡，不用仓库级 `decisions.json`：
+
+- 卡片放在 `.claimrail/cards/<日期>-<slug>.json`，只放 **1–3 个**关键分叉（最多 20 条）；
+- 生成/检查：`claimrail card <卡片.json>`；本地证据自动回验，`precedent`/`web` 需显式 `--allow-net`；
+- 卡片不是交付门：`✓ 可以继续` 就继续，`✗ 有待你定的关键决策` 就一次问完；**不挂 Stop 钩子**；
+- 只有设计批次（`ui-new` / `docs-new` / `api-design`）或发布前收口，才用完整 `claimrail check` 的任务级台账。
 
 ## 一、这次任务要不要走协议
 
-按 `task_class` 判，别按"我觉得这次很简单"判：
+按任务类型和代价判，别按"我觉得这次很简单"判：
 
-- 走协议：`ui-new` `docs-new` `api-design` `refactor`
-- 不走：`typo` `rename` `bugfix-known-cause`（此时写 `"forks": []` 并给一句 `no_fork_reason`）
+- 走完整协议：`ui-new` `docs-new` `api-design` 的设计批次；
+- 走轻量卡片：高代价、不可逆、用户可见的关键决策（不限于设计批次）；
+- 不走：普通 `refactor`、test-only、`typo`、`rename`、`bugfix-known-cause`。若仓库仍要求申报，写 `"forks": []` 并给一句 `no_fork_reason`。
 
 申报无分叉不禁止，但每次都会落盘。一个类别从来不长分叉，就是在这里逃逸。
 

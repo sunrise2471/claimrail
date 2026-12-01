@@ -1,17 +1,25 @@
 # claimrail (English)
 
-> Read this whole file before you start. If this change has more than one reasonable implementation, the protocol applies — **even if you think it's small**. "It's a small change" is the most common escape hatch, not a reason.
+> Do not load by default and do not write a ledger by default. Only **key decisions** (high-cost, irreversible, user-visible) get one single-page card. Routine refactors, bugfixes, and tests stay out of the protocol. The full ledger is only for design batches or pre-release closeout.
 
 Where the spec is silent you must output something, so you output the most common thing you've seen. That is not a taste problem, it's a distribution problem. This skill turns that step into a **visible decision**: declare the fork first, let a program compute what it costs to undo, and make the evidence re-visitable. Red does not ship.
 
-The force does not come from how carefully you read this page. It comes from `claimrail check`'s exit code.
+## 0. Lightweight mode (default)
+
+Use a single-page card, not the repo-wide `decisions.json`:
+
+- Put the card at `.claimrail/cards/<date>-<slug>.json` with **1–3** key forks (max 20);
+- Create/check it with `claimrail card <card.json>`; local evidence is re-verified automatically, `precedent`/`web` require explicit `--allow-net`;
+- A card is not a delivery gate: `✓ 可以继续` means continue; `✗ 有待你定的关键决策` means ask all at once; **do not install a Stop hook**;
+- Only design batches (`ui-new` / `docs-new` / `api-design`) or pre-release closeout use the full `claimrail check` task ledger.
 
 ## 1. Does this task go through the protocol?
 
-Judge by `task_class`, never by "this one looks simple":
+Judge by task type and cost, never by "this one looks simple":
 
-- Through the protocol: `ui-new` `docs-new` `api-design` `refactor`
-- Not through: `typo` `rename` `bugfix-known-cause` (write `"forks": []` plus a one-line `no_fork_reason`)
+- Full protocol: `ui-new` `docs-new` `api-design` design batches;
+- Lightweight card: high-cost, irreversible, user-visible key decisions (not limited to design batches);
+- Not through: ordinary `refactor`, test-only, `typo`, `rename`, `bugfix-known-cause`. If the repo still requires a declaration, write `"forks": []` plus a one-line `no_fork_reason`.
 
 Declaring "no forks" is allowed but always recorded. A category that never grows a fork is where the escape happens.
 

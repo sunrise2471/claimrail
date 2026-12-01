@@ -8,7 +8,7 @@ claim 是 AI 的声称：它验证过设计、看过截图、照着既有做法�
 
 规格没写完时，AI 会输出它见过最多的做法，然后交一个看起来已经想清楚的成品。岔路口被走掉了，也没有任何地方记录"这里曾经有过岔路口"。
 
-claimrail 在交付前把门关上：AI 必须先写一份决策台账（哪些分叉、候选是什么、选了哪个、凭什么）；程序算改动的代价、回访声称的证据；校验不过，交付不出去。
+claimrail 默认只在**关键决策**（高代价、不可逆、用户可见）上出现：AI 用一张单页卡写清楚分叉、候选、选择和依据，程序回验证据；只有设计批次或发布前收口才走完整台账与交付门。
 
 它不教 AI 有品味。它让 AI 在没依据的时候不再伪装成有依据。
 
@@ -36,7 +36,10 @@ cd claimrail && npm install && npm link   # npm link 让 claimrail 命令进 PAT
 
 ```bash
 claimrail init              # 写台账模板 + AGENTS.md 指路段 + 记 baseline
+claimrail card .claimrail/cards/2026-12-01-scroll.json   # 单页关键决策卡（1–20 个分叉）
 claimrail check             # 交付前校验；退出码 0 才放行；台账仍是模板会拦
+claimrail status            # 台账健康度：分叉数 / baseline 年龄 / 上次交付 / 卡片数
+claimrail baseline advance  # 批次交付后推进 baseline（默认拒绝脏工作区）
 claimrail web --url http://127.0.0.1:5173/   # 双视口截图 + 五项几何检查（需 playwright）
 claimrail record --key ui.spacing --what "别用覆盖式滚动条" --why "压住右对齐气泡"
 claimrail rules             # 现行规则表 + 原始否决 + 来源
@@ -45,9 +48,11 @@ claimrail skill             # 打印完整协议；任何目标仓库都能用�
 claimrail --help            # 全部命令与选项
 ```
 
+**轻量模式是默认用法**：`claimrail card` 只做单页关键决策卡，不检查仓库级未申报、不要求 baseline、不挂 Stop 钩子；1–3 个分叉最合适，最多 20 个。只有设计批次（`ui-new` / `docs-new` / `api-design`）或发布前收口才用 `.claimrail/decisions.json` + `claimrail check`。
+
 `check --json` 把同一份判定以结构化 JSON 交出去（给宿主和脚本用）——文本只是这份结论的视图，不是第二次计算。
 
-`check` 默认不联网。`precedent` / `web` 两**档证据**（不是 `web` 命令）要真回访时加 `--allow-net`——这是外发查询，默认需要你同意。
+`check` 默认不联网。`card` 也一样：`precedent` / `web` 两**档证据**（不是 `web` 命令）要真回访时加 `--allow-net`——这是外发查询，默认需要你同意。
 
 `web` 依赖 Playwright（`peerDependencies` 里的可选项）。没装时 `web` 明确报错，不会伪绿。
 

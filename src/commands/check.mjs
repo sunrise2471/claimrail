@@ -10,7 +10,7 @@ import { validateLedger } from '../schema.mjs';
 import { grade, FAN_IN_HIGH } from '../cost.mjs';
 import { verifyAll } from '../evidence.mjs';
 import { enrich, decide, render } from '../gate.mjs';
-import { observe, whyUnknown } from '../observe/index.mjs';
+import { observe, observeContext, whyUnknown } from '../observe/index.mjs';
 import { newestTrackedMtime, changedLines, isChangedLine, resolveRef, diffSince, gitState, gitToplevel, stripHostNoiseDiff } from '../observe/git.mjs';
 import { readLog } from '../store.mjs';
 import { surfaceFiles } from '../audit.mjs';
@@ -64,7 +64,7 @@ function blockedData({ task_class, undeclared, noForkReason, degraded }) {
     notEnabled: [],
   };
 }
-function makeCtx({ cwd, allowNet, changed, changedUnknown }) {
+export function makeCtx({ cwd, allowNet, changed, changedUnknown }) {
   // ref 的落点必须在仓库内：resolve 后与仓库根做前缀比较，越界交 null（→ 证据失败）。
   // schema 只拦了段首的 ../；`a/../../etc/x.png` 这种段中 .. 能逃出仓库（审查实测）。
   // 判定层在 schema 之外再加这道闸：读不到就当证据不成立，绝不读仓库外的东西。
@@ -288,9 +288,14 @@ export async function check({ cwd = process.cwd(), ledger = LEDGER_PATH, unatten
       overrides.push('⚠ 没有 baseline（没跑过 claimrail init，或仓库当时没有提交）：本次只比较 HEAD 之后的改动，已提交的内容扫不到');
     }
 
+    const verifications = await verifyAll(raw.value, ctx);
+    // 探测整份共享：tag/remote/diff 扫描与副作用只做一次，fan-in 按 target 缓存。
+    // 每条分叉仍拿到真实 Observation——cost 不许因"有证据"退化成 high（会污染排序）。
+    // 提速来自共享，不来自跳过：120 条全证据台账 1.17s（旧实现同规模约 140s）。
+    const obsCtx = await observeContext({ cwd: root, diffText: diff, changed: changedNow, base });
     const observations = [];
     for (const fork of raw.value.forks) {
-      const obs = await observe(fork.target, { cwd: root, diffText: diff, changed: changedNow, base });
+      const obs = await observe(fork.target, { context: obsCtx });
       observations.push(obs);
       // 申报 low 而程序算出 high：覆写并摊开原因——这一步不留痕迹就等于没拦。
       // 三种 high 的来源要分开说：读不到值、已发布/有副作用、引用数达到门槛。
@@ -310,8 +315,6 @@ export async function check({ cwd = process.cwd(), ledger = LEDGER_PATH, unatten
       }
     }
 
-    const verifications = await verifyAll(raw.value, ctx);
-
     // 规则四的代价数据必须由程序逐候选算出来。
     // 只在证据不成立时才算（有证据的贵做法是知情决定），也省掉一半 git grep。
     const optionsCosts = [];
@@ -328,7 +331,7 @@ export async function check({ cwd = process.cwd(), ledger = LEDGER_PATH, unatten
       }
       const costs = {};
       for (const o of opts) {
-        costs[o.label] = grade(await observe(o.target, { cwd: root, diffText: diff, changed: changedNow }));
+        costs[o.label] = grade(await observe(o.target, { context: obsCtx }));
       }
       optionsCosts.push(costs);
     }

@@ -73,7 +73,8 @@ test('skill：从安装包自身打印协议，不依赖目标仓库的 node_mod
   const r = await skill({});
   assert.equal(r.code, 0, r.text);
   assert.match(r.text, /name: claimrail/);
-  assert.match(r.text, /决策台账/);
+  // 0.3.0 定位改为"关键决策轻量模式"，协议里必须仍能读到决策记录这个词根
+  assert.match(r.text, /决策/);
   assert.ok(r.text.length > 1000, `协议内容太短（${r.text.length}）`);
 });
 
@@ -111,8 +112,8 @@ test('中英双语文档：两版都在包内，且互相链接', async () => {
 test('SKILL.md 的 description 中英双语，英文关键词也要能触发', async () => {
   const skill = await readFile(join(repo, 'skill', 'SKILL.md'), 'utf8');
   const desc = skill.split('---')[1].split('description:')[1].split('\n')[0];
-  assert.match(desc, /决策台账/, '中文触发词丢了');
-  assert.match(desc, /decision ledger/i, '英文触发词丢了');
+  assert.match(desc, /决策/, '中文触发词丢了');
+  assert.match(desc, /decision card/i, '英文触发词丢了');
   assert.ok(desc.length < 1024, `description 过长（${desc.length}），多数宿主会截断`);
 });
 
