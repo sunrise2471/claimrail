@@ -39,6 +39,21 @@ function parseRepoRef(ref) {
 
 const basename = (ref) => String(ref).split(/[\\/]/).pop().replace(/\.png$/i, '');
 
+// 断言内容重锚：行号是脆的，内容才是身份。
+// 台账写 file:106-110 + "20-step budget"，别人往文件头上加几行文档，这句话挪到 115 行——
+// 断言完好，指针过期，旧实现判"里没有声称的要点"（真实使用里 86% 的阻断都是这个形状）。
+// 修法不是放宽判定，而是换定位方式：在原文件里按断言找唯一位置。
+// 唯一命中 → 判成立并给出新 ref；多处命中 → 仍然拦（无法确定"那一处"）；找不到 → 真消失，拦。
+function findAnchor(lines, asserts, span) {
+  const hits = [];
+  for (let i = 0; i + span <= lines.length; i++) {
+    const window = lines.slice(i, i + span).join('\n');
+    if (includesAll(window, asserts)) hits.push(i + 1);
+    if (hits.length > 1) break; // 两处就够说明"不唯一"，不必再找
+  }
+  return hits;
+}
+
 // 业界收敛（precedent）。这一档存在理由是产品的核心主张：AI 不该把"自己见得最多的做法"
 // 当成"人类最喜欢的设计"。但它不能靠模型口头宣称——所以两个可核查条件：
 //   1. ≥MIN_SOURCES 个独立域名，每个都要回访 200 且原文里真的出现那句引文
@@ -214,6 +229,29 @@ export async function verify(evidence, ctx) {
       return { ok: false, why: `${ref} 读不到，文件不存在或行号越界` };
     }
     if (!includesAll(text, asserts)) {
+      // 指针过期 ≠ 断言消失：按内容在原文件里找唯一位置。
+      // 找不到文件全文就退回旧行为（拦），不猜。
+      const whole = ctx.readWholeFile ? await ctx.readWholeFile(loc.file) : null;
+      if (typeof whole === 'string') {
+        const span = loc.to - loc.from + 1;
+        const lines = whole.split(/\r?\n/);
+        const hits = findAnchor(lines, asserts, span);
+        if (hits.length === 1) {
+          const at = hits[0];
+          // 先干后证同样适用重锚后的位置：挪到"本次刚写的行"上不算既有做法
+          if (ctx.isChanged && (await ctx.isChanged(loc.file, at, at + span - 1))) {
+            return { ok: false, why: `${loc.file}:${at} 是本次改动新增/修改的行，不是既有做法` };
+          }
+          return {
+            ok: true,
+            why: `${ref} 已按内容重锚到 ${loc.file}:${at}`,
+            reanchored: { file: loc.file, from: at, to: at + span - 1 },
+          };
+        }
+        if (hits.length > 1) {
+          return { ok: false, why: `${ref} 行号过期，且断言在文件里命中 ${hits.length}+ 处（不唯一，无法确定"那一处"）：${asserts.join('、')}` };
+        }
+      }
       const miss = asserts.filter((a) => !text.toLowerCase().includes(a.toLowerCase()));
       return { ok: false, why: `${ref} 里没有声称的要点：${miss.join('、')}` };
     }

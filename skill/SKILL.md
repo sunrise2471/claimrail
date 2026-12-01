@@ -66,7 +66,7 @@ description: 只在关键决策（高代价、不可逆、用户可见）上留�
 
 本地三档优先（便宜、离线、权威），先说清它们长什么样：
 
-- **repo**（仓库既有做法）——`{ "kind": "repo", "ref": "src/Chat.tsx:88", "asserts": ["scrollbar-gutter"] }`。
+- **repo**（仓库既有做法）——`{ "kind": "repo", "ref": "src/Chat.tsx:88", "asserts": ["scrollbar-gutter"] }`。行号过期、但断言内容在文件里唯一存在时，程序按内容重锚并放行（你不用为"别人在上面插了几行"反复改 ref）；断言真找不到、或命中多处无法确定，才拦。
 - **memory**（本仓库的历史否决）——`{ "kind": "memory", "ref": "log#16", "asserts": ["覆盖式滚动条"] }`；ref 只认 `log#n`，asserts 是 ≥3 字符、对得上那条 log 内容的要点。`claimrail record` 写的就是这个文件。
 - **render**（真浏览器报告）——`{ "kind": "render", "ref": ".claimrail/shots/名字.png", "asserts": [五项检查里判绿的 id] }`；**照 `claimrail web` 输出末尾给的一行抄，不要手写**——报告里没判的项写成判了，是最不能出现的伪造。
 

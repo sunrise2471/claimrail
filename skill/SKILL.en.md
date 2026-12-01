@@ -61,7 +61,7 @@ Rules, not suggestions:
 
 Local tiers first (cheap, offline, authoritative). What they look like:
 
-- **repo** (existing practice in this repo) — `{ "kind": "repo", "ref": "src/Chat.tsx:88", "asserts": ["scrollbar-gutter"] }`.
+- **repo** (existing practice in this repo) — `{ "kind": "repo", "ref": "src/Chat.tsx:88", "asserts": ["scrollbar-gutter"] }`. If the line number drifted but the assertion still appears uniquely in the file, the program re-anchors by content and passes (so you don't chase refs after someone inserts a few lines above). It blocks only when the assertion is truly gone, or matches multiple places so "that one spot" can't be determined.
 - **memory** (this repo's recorded rejections) — `{ "kind": "memory", "ref": "log#16", "asserts": ["overlay scrollbar"] }`; ref is always `log#n`, asserts are ≥3-char keys that match that log entry's content. `claimrail record` writes this file.
 - **render** (real-browser report) — `{ "kind": "render", "ref": ".claimrail/shots/name.png", "asserts": [ids of checks that passed] }`; **copy the paste-ready line from the end of `claimrail web` output, never write it by hand** — writing a null (not-judged) as "verified" is the one thing this mechanism must never do.
 

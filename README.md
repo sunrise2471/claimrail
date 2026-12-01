@@ -19,7 +19,7 @@ It does not make AI tasteful. It stops AI from passing off guesses as evidence.
 | "Everyone does it this way" | Re-fetches ≥3 independent registrable domains — intranet/loopback sources all count as **one** vote (by hostname or by DNS resolution); the quote must appear in the page's *visible text* — inside `<script>` does not count |
 | "It's easy to revert" | Cost is computed from fan-in, whether HEAD is on the published default branch or tagged, and side effects; the model may only raise it |
 | "The screenshot proves it's fine" | Screenshot must be newer than the last code change; `null` (undecided) items in the report never count as passing |
-| "I followed the existing pattern" | Re-reads the cited `file:line`; lines added/modified in this session don't count as an existing pattern |
+| "I followed the existing pattern" | Re-reads the cited `file:line`; if the line number drifted but the assertion is still uniquely present, it re-anchors by content (blocks only when the assertion is truly gone); lines added/modified in this session don't count as an existing pattern |
 | "I remember you rejected X" | `log#n` must exist and match; a misaligned line number is a hard error |
 | "There are no forks in this task" | Still the `init` template + non-empty diff → `check` exits 1 — no declaration, no ship. Writing `forks: []` plus `no_fork_reason` counts as declaring. If the diff also touches that task class's files, `check` prints an audit item (`emptyDeclaration` in `--json`): the program cannot tell whether a fork existed — it only makes the escape countable |
 

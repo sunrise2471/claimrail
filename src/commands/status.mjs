@@ -57,6 +57,40 @@ export async function status({ cwd = process.cwd(), ledger = LEDGER_PATH } = {})
   if (behind !== null && behind > 50) warnings.push(`baseline 落后 ${behind} 个提交：跑 \`claimrail baseline advance\`，否则每次 check 都会把历史算成本次改动`);
   if (git !== 'repo') warnings.push(git === 'none' ? '这里不是 git 仓库：cost 输入会按 high 降级' : 'git 状态读不出来：先查 GIT_DIR / safe.directory');
 
+  // 待重锚：行号已过期、但断言内容还在文件别处的条目。
+  // 这类不会拦交付（check 会自动重锚），但它们是"台账正在腐化"的早期信号，
+  // 值得在 status 里可见——不阻塞，只让人知道有多少指针已经漂了。
+  const staleRefs = [];
+  if (git === 'repo') {
+    for (const fork of value.forks ?? []) {
+      const ev = fork.evidence;
+      if (!ev || ev.kind !== 'repo' || !Array.isArray(ev.asserts) || !ev.asserts.length) continue;
+      const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(String(ev.ref ?? ''));
+      if (!m) continue;
+      const from = Number(m[2]);
+      const to = m[3] === undefined ? from : Number(m[3]);
+      let whole;
+      try {
+        whole = readFileSync(resolve(root, m[1]), 'utf8');
+      } catch {
+        continue; // 文件没了不算"待重锚"，check 会按真失败拦
+      }
+      const lines = whole.split(/\r?\n/);
+      const window = lines.slice(from - 1, to).join('\n').toLowerCase();
+      const ok = ev.asserts.every((a) => window.includes(String(a).toLowerCase()));
+      if (ok) continue;
+      // 断言还在别处 → 待重锚；完全找不到 → 真失效，由 check 拦，不重复计
+      const span = to - from + 1;
+      const found = lines.some((_, i) =>
+        ev.asserts.every((a) => lines.slice(i, i + span).join('\n').toLowerCase().includes(String(a).toLowerCase())),
+      );
+      if (found) staleRefs.push(String(ev.ref));
+    }
+  }
+  if (staleRefs.length) {
+    warnings.push(`${staleRefs.length} 条证据行号已漂移（断言仍在文件别处）：check 会自动重锚，可择机把 ref 更新为新行号`);
+  }
+
   const data = {
     schema: 1,
     ledger: file,
@@ -67,6 +101,7 @@ export async function status({ cwd = process.cwd(), ledger = LEDGER_PATH } = {})
     head,
     last_delivery: last,
     cards,
+    staleRefs,
     git,
     warnings,
   };
@@ -76,6 +111,7 @@ export async function status({ cwd = process.cwd(), ledger = LEDGER_PATH } = {})
     `baseline: ${baselineSha ? `${baselineSha.slice(0, 8)}${baselineDate ? ` (${baselineDate})` : ''}${behind === null ? '' : ` · 落后 ${behind} 个提交`}` : '（无）'}`,
     `上次交付: ${last ?? '（无记录）'}`,
     `轻量卡片: ${cards} 张（.claimrail/cards）`,
+    ...(staleRefs.length ? [`待重锚: ${staleRefs.length} 条（${staleRefs.slice(0, 3).join('、')}${staleRefs.length > 3 ? ' 等' : ''}）`] : []),
     ...warnings.map((w) => `⚠ ${w}`),
   ];
   return { code: 0, data, text: lines.join('\n') };
