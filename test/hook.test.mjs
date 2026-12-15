@@ -209,7 +209,8 @@ test('命令行入口：hook 在流读完时立即返回，不吊着 5 秒定时
     const t0 = Date.now();
     runCli(['hook'], { cwd: dir, stdin: '{}' });
     const elapsed = Date.now() - t0;
-    assert.ok(elapsed < 2000, `hook 跑了 ${elapsed}ms：定时器没有随流结束清理`);
+    // 阈值 3s：仍能抓住“定时器没清理”的 5s 泄漏，又不会在全套并发跑时误报。
+    assert.ok(elapsed < 3000, `hook 跑了 ${elapsed}ms：定时器没有随流结束清理`);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

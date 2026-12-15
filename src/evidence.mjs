@@ -26,7 +26,7 @@ function assertShape(asserts) {
   return null;
 }
 
-function parseRepoRef(ref) {
+export function parseRepoRef(ref) {
   const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(ref);
   if (!m) return null;
   const from = Number(m[2]);
@@ -44,12 +44,14 @@ const basename = (ref) => String(ref).split(/[\\/]/).pop().replace(/\.png$/i, ''
 // 断言完好，指针过期，旧实现判"里没有声称的要点"（真实使用里 86% 的阻断都是这个形状）。
 // 修法不是放宽判定，而是换定位方式：在原文件里按断言找唯一位置。
 // 唯一命中 → 判成立并给出新 ref；多处命中 → 仍然拦（无法确定"那一处"）；找不到 → 真消失，拦。
-function findAnchor(lines, asserts, span) {
+// 命中位置要带进报错：只说"2+ 处"没法让人判断该把 ref 修到哪一行。
+const MAX_ANCHOR_HITS = 5;
+export function findAnchor(lines, asserts, span) {
   const hits = [];
   for (let i = 0; i + span <= lines.length; i++) {
     const window = lines.slice(i, i + span).join('\n');
     if (includesAll(window, asserts)) hits.push(i + 1);
-    if (hits.length > 1) break; // 两处就够说明"不唯一"，不必再找
+    if (hits.length >= MAX_ANCHOR_HITS) break; // 够说明"不唯一"即可，不为诊断扫全文件
   }
   return hits;
 }
@@ -172,9 +174,14 @@ async function verifyPrecedent(evidence, ctx) {
 
   if (evidence.adoption) {
     const { repo, minStars } = evidence.adoption;
+    // 只接受 owner/name：这个值会拼进 GitHub API URL，畸形输入不该变成一次奇怪的请求。
+    const repoName = String(repo ?? '').replace(/^\/+/, '');
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repoName)) {
+      return { ok: false, why: `采纳度仓库名不合法：${repo}（要 owner/name）` };
+    }
     let res = null;
     try {
-      res = await ctx.fetch(`https://api.github.com/repos/${String(repo).replace(/^\/+/, '')}`);
+      res = await ctx.fetch(`https://api.github.com/repos/${repoName}`);
     } catch (err) {
       return { ok: false, why: `采纳度读不到（${repo}）：${err.message}` };
     }
@@ -249,7 +256,8 @@ export async function verify(evidence, ctx) {
           };
         }
         if (hits.length > 1) {
-          return { ok: false, why: `${ref} 行号过期，且断言在文件里命中 ${hits.length}+ 处（不唯一，无法确定"那一处"）：${asserts.join('、')}` };
+          const suffix = hits.length >= MAX_ANCHOR_HITS ? '+' : '';
+          return { ok: false, why: `${ref} 行号过期，且断言在文件里命中 ${hits.length}${suffix} 处（不唯一，无法确定"那一处"：${hits.join('、')} 行）：${asserts.join('、')}` };
         }
       }
       const miss = asserts.filter((a) => !text.toLowerCase().includes(a.toLowerCase()));
