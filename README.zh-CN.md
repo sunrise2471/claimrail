@@ -48,7 +48,7 @@ claimrail skill             # 打印完整协议；任何目标仓库都能用�
 claimrail --help            # 全部命令与选项
 ```
 
-**轻量模式是默认用法**：`claimrail card` 只做单页关键决策卡，不检查仓库级未申报、不要求 baseline、不挂 Stop 钩子；1–3 个分叉最合适，最多 20 个。只有设计批次（`ui-new` / `docs-new` / `api-design`）或发布前收口才用 `.claimrail/decisions.json` + `claimrail check`。
+**轻量模式是默认用法**：`claimrail card` 只做单页关键决策卡，不检查仓库级未申报、不要求 baseline；卡片本身不是交付门。可选的轻量 Stop 钩子（`hook --light`）只在设计面（UI / 文档 / 接口 / 迁移）有改动、且这次工作没写卡也没改台账时拦一次，不跑证据回验（见下文钩子接法）。只有设计批次（`ui-new` / `docs-new` / `api-design`）或发布前收口才用 `.claimrail/decisions.json` + `claimrail check`。
 
 `check --json` 把同一份判定以结构化 JSON 交出去（给宿主和脚本用）——文本只是这份结论的视图，不是第二次计算。
 
@@ -83,7 +83,7 @@ Stop 钩子（ZCode 的 `~/.zcode/cli/config.json`）：
       "Stop": [
         {
           "hooks": [
-            { "type": "command", "command": "node \"<repo>/src/cli.mjs\" hook", "timeout": 30 }
+            { "type": "command", "command": "node \"<repo>/src/cli.mjs\" hook --light", "timeout": 15 }
           ]
         }
       ]
@@ -92,7 +92,9 @@ Stop 钩子（ZCode 的 `~/.zcode/cli/config.json`）：
 }
 ```
 
-`hook` 从 stdin 读事件；退出码 2 = 拦住并续一轮，stderr 交给模型去修。没有台账的仓库静默放行；`stop_hook_active` 为真时不再重复阻断，否则会打成死循环。只有台账里用了 `precedent`/`web` 证据、且你同意每次 Stop 都外发查询时，才在钩子命令后面加 `--allow-net`。
+`hook --light` 从 stdin 读事件；退出码 2 = 拦住并续一轮，stderr 交给模型去修。它只判四件事：仓库初始化过、这次动的是设计面、这次工作没写卡也没改台账（历史台账不算）、同一份工作没拦过——全部毫秒级，不跑 check、不回验证据。没有台账的仓库静默放行；`stop_hook_active` 为真时不再重复阻断。
+
+完整钩子 `hook`（每轮交付都跑 `check`，证据逐条回验）仍然可用，但 2026-12-01 的实测成本是 352 条台账 9 分 24 秒、周超时 393 次——除非仓库很小且你真的要每轮都过门，否则用 `--light`。只有台账里用了 `precedent`/`web` 证据、且你同意每次 Stop 都外发查询时，才在完整钩子后面加 `--allow-net`。
 
 **其它宿主**：钩子的退出码语义是宿主通用的——0 放行、2 = 拦住并续一轮，拦截原因从 stderr 读，env 支持 `CLAUDE_PROJECT_DIR` / `ZCODE_PROJECT_DIR`。Claude Code 与 ZCode 是同一套语义；hooks 配置形状以各宿主官方文档为准（Claude Code：settings.json → hooks → Stop）。
 

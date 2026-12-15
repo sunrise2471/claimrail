@@ -19,7 +19,7 @@ const HELP = [
   '  status [台账路径] [--json]  台账健康度：分叉数、baseline 年龄、上次交付、轻量卡片数',
   '  baseline [show|advance] [--to <rev>] [--force]  查看/推进 baseline（advance 默认 HEAD）',
   '  web --url <地址>            双视口截图 + 五项几何检查：滚动条压字/触摸目标/对比度/焦点可见/底栏遮挡（需 playwright）',
-  '  hook                       宿主钩子（从 stdin 读事件）。退出码 2 = 拦住并续一轮',
+  '  hook [--light]              宿主钩子（从 stdin 读事件）：--light 只在设计面改动未申报时拦一次',
   '  record --key <类别> --what <要什么> [--why <为什么>] [--anchor]   记一次否决；--anchor 记参照物（照它做，不参与升格）',
   '  rules                      现行规则 + 原始否决 + 来源',
   '  invalidate <key 或 r:key>  作废一条规则（原始 log 不动）',
@@ -84,6 +84,7 @@ export function parse(argv) {
     anchor: false,
     en: false,
     pixel: true,
+    light: false,
     json: false,
     unknown: cmd === 'unknown' ? first : undefined,
     unknownFlags: [],
@@ -110,6 +111,7 @@ export function parse(argv) {
     else if (a === '--why') flags.why = argv[++i];
     else if (a === '--anchor') flags.anchor = true;
     else if (a === '--en') flags.en = true;
+    else if (a === '--light') flags.light = true;
     else if (a === '--json') flags.json = true;
     else if (a.startsWith('--')) flags.unknownFlags.push(a);
     else {

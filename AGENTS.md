@@ -1,6 +1,6 @@
 # claimrail 项目规则
 
-新 agent 进来先跑 `node --test`（437 项，约 25 秒），再读 `docs/PRD.md`。PRD 是需求源头；它没写的范围，v1 不做。每条规则的完整实测故事在 `docs/HANDOFF.md` 与 `docs/BOUNDARIES.md`，本表只留「规则 → 由什么拦住」。
+新 agent 进来先跑 `node --test`（467 项，约 30 秒），再读 `docs/PRD.md`。PRD 是需求源头；它没写的范围，v1 不做。每条规则的完整实测故事在 `docs/HANDOFF.md` 与 `docs/BOUNDARIES.md`，本表只留「规则 → 由什么拦住」。
 
 ## 规则表
 
@@ -55,6 +55,7 @@
 | bench 的陷阱任务必须来自真翻过的车 | `bench/tasks/*/trap.md` 写明出处；判定集中 `bench/classify.mjs`；假 agent 数字只能叫机制自测 |
 | 低代价 + 证据不可核实 = 放行但点名 | `gate.decide` 的 `unverified`；工具不读交付正文，靠 hook 拦一轮逼逐条声明 |
 | hook 只许拦一次，payload 必须真读 | `hook.mjs`：`stop_hook_active` 为真不再阻断（防死循环）；`readIncoming` 立即调用 IIFE、定时器 unref+清理——少括号曾让 payload 永远 null、每轮多等 5 秒（入口层用例钉住） |
+| 轻量触发只在"设计面改动未申报"时拦一次 | `hook-light.mjs`：复用 `audit.mjs` 的 SURFACES + `undeclared.mjs` 的 `isTemplateLedger`；卡片/任务台账按原始 status 判（`.claimrail` 已被宿主噪音过滤，不能只看 touched）；默认台账与上次放行快照的 `ledgerHash` 相同 = 历史台账，不算本次申报；不跑 check、不回验证据；快照防同一份工作重复拦；`test/hook-light.test.mjs`（变异：五处守卫逐个改坏均变红） |
 | 门只在"看得见工作区"时认证未申报 | `check.mjs` 的 `workVisible`：repo 里没有 baseline / git 读不出、或 git 本身 unknown → 模板台账直接拦；`none`（确实不是仓库）是显式降级，照旧放行。空 baseline 由 init 补写修复（`readBaseline ?? writeBaseline`） |
 | 一切路径以仓库根为基准 | `gitToplevel`：check/hook/init/web 都解析仓库根；台账可绝对路径、子目录找不到退回根；`--out` 必须在仓库内（仓库外写不出可回验 ref，早报错） |
 | ref 与 target 段中 `..`/`.`/空段一律拒收（`..` 越界，`.`/空段让"先干后证"匹配失配；URL 类 ref 不在此列，由 fetch 层管） | `schema.mjs` 的 `pathSegmentIssue`（三层入口：evidence.ref / target.file / options[].target.file）+ `observe/git.mjs` 的 `isChangedLine` 入口归一化 + `check.mjs` 的 `safeResolve` 运行时兜底；后者再解析 realpath，仓库内 junction/symlink 指向仓库外也拒绝（`test/containment.test.mjs`、`test/schema.test.mjs`、`test/observe.test.mjs`） |

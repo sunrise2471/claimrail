@@ -52,7 +52,7 @@ claimrail skill             # print the protocol; works in any target repo (no n
 claimrail --help            # all commands and flags
 ```
 
-**Lightweight mode is the default**: `claimrail card` handles a single page of key decisions — no repo-wide undeclared check, no baseline requirement, no Stop hook. 1–3 forks is ideal; 20 is the cap. Only design batches (`ui-new` / `docs-new` / `api-design`) or pre-release closeout use `.claimrail/decisions.json` + `claimrail check`.
+**Lightweight mode is the default**: `claimrail card` handles a single page of key decisions — no repo-wide undeclared check, no baseline requirement; the card itself is not a delivery gate. The optional light Stop hook (`hook --light`) blocks at most once, and only when the work touched a design surface (UI / docs / API / migrations) and this piece of work has neither a card nor a task-level ledger — it never runs evidence re-verification (see the hook wiring below). Only design batches (`ui-new` / `docs-new` / `api-design`) or pre-release closeout use `.claimrail/decisions.json` + `claimrail check`.
 
 `check --json` prints the same verdict as structured JSON (for hosts and scripts) — the text is a view of that one decision, not a second calculation.
 
@@ -89,7 +89,7 @@ Stop hook (ZCode, `~/.zcode/cli/config.json`):
       "Stop": [
         {
           "hooks": [
-            { "type": "command", "command": "node \"<repo>/src/cli.mjs\" hook", "timeout": 30 }
+            { "type": "command", "command": "node \"<repo>/src/cli.mjs\" hook --light", "timeout": 15 }
           ]
         }
       ]
@@ -98,7 +98,9 @@ Stop hook (ZCode, `~/.zcode/cli/config.json`):
 }
 ```
 
-`hook` reads the event from stdin; exit code 2 means "block and continue one more turn", with stderr handed to the model. Repos without a ledger pass silently; once a turn has already been continued, `stop_hook_active` prevents blocking again (otherwise it loops forever). Add `--allow-net` to the hook command only if your ledger uses `precedent`/`web` evidence and you consent to outbound fetches on every Stop.
+`hook --light` reads the event from stdin; exit code 2 means "block and continue one more turn", with stderr handed to the model. It checks four things only — the repo was initialized, the work touched a design surface, this piece of work has neither written a card nor changed the ledger (an old historical ledger doesn't count), and the same work has not been blocked before — all in milliseconds, without running `check` or re-verifying evidence. Repos without a ledger pass silently; `stop_hook_active` prevents blocking again in the continued turn.
+
+The full `hook` (runs `check` on every delivery and re-verifies every evidence item) still exists, but its measured cost on 2026-12-01 was 9m24s for a 352-entry ledger and 393 timeouts per week — use `--light` unless the repo is tiny and you truly want every delivery gated. Add `--allow-net` to the full hook only if your ledger uses `precedent`/`web` evidence and you consent to outbound fetches on every Stop.
 
 **Other hosts**: the hook exit-code semantics are host-generic — 0 pass, 2 = block-and-continue, block reason read from stderr, env supports `CLAUDE_PROJECT_DIR` / `ZCODE_PROJECT_DIR`. Claude Code and ZCode share the same semantics; for the hooks config shape follow each host's official docs (Claude Code: settings.json → hooks → Stop).
 

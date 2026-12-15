@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { check, readBaseline } from './check.mjs';
+import { lightHook } from './hook-light.mjs';
 import { changedLines, diffSince, gitToplevel, stripHostNoiseDiff } from '../observe/git.mjs';
 import { readDelivery, overclaims, declaresUnverified } from '../overclaim.mjs';
 import { isProtocolPath } from '../undeclared.mjs';
@@ -89,7 +90,9 @@ export function compactStopBlock(r, budget = REASON_BUDGET) {
   return out.join('\n');
 }
 
-export async function hook({ cwd, ledger = LEDGER_PATH, payload = null, allowNet = false } = {}) {
+export async function hook({ cwd, ledger = LEDGER_PATH, payload = null, allowNet = false, light = false } = {}) {
+  // 轻量模式：只在设计面改动未申报时拦一次，不跑 check（见 hook-light.mjs）。
+  if (light) return lightHook({ cwd, ledger, payload });
   const p = payload ?? {};
   const dir = cwd || p?.cwd || process.env.ZCODE_PROJECT_DIR || process.env.CLAUDE_PROJECT_DIR || process.cwd();
   // 宿主可能在子目录里启动钩子：所有路径以仓库根为基准，否则门在子目录里静默消失

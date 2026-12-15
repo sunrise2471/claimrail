@@ -207,6 +207,16 @@ export async function changedLines(cwd, base = null) {
     }
   }
 
+  // 原始 status 路径（未过滤）：轻量钩子要用它判"这次工作有没有写卡/任务级台账"。
+  // 不能拿 untracked 顶上——HOST_NOISE 把 .claimrail 整目录剔掉了，而卡片正在里面。
+  // 只认 "XY path" 形状：-z 里 rename 的源路径是独立字段，没有 XY 前缀。
+  const statusPaths = [];
+  for (const entry of splitZ(statusRes.stdout)) {
+    if (!/^[ MADRCU?!]{2} /.test(entry)) continue;
+    const p = toPosix(entry.slice(3));
+    if (p) statusPaths.push(p);
+  }
+
   // 未跟踪：新写的文件根本没进 diff。宿主状态目录（HOST_NOISE）不算工作改动。
   const untracked = [];
   for (const entry of splitZ(statusRes.stdout)) {
@@ -215,7 +225,7 @@ export async function changedLines(cwd, base = null) {
     if (p && !isHostNoise(p)) untracked.push(p);
   }
 
-  return { ranges, untracked, renamed: renames.filter((p) => !isHostNoise(p)) };
+  return { ranges, untracked, statusPaths, renamed: renames.filter((p) => !isHostNoise(p)) };
 }
 
 export const isChangedLine = (changed, file, from, to) => {
