@@ -73,3 +73,23 @@ test('status：多处命中不报"可自动重锚"——check 会拦，不能误
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('status：坏断言不崩也不误报——check 会在 assertShape 拒掉', async () => {
+  const dir = await repoWithEvidence();
+  try {
+    const p = join(dir, '.claimrail', 'decisions.json');
+    for (const bad of [123, '   ']) {
+      const value = JSON.parse(await readFile(p, 'utf8'));
+      value.forks[0].evidence.ref = 'src/ui.tsx:3';
+      value.forks[0].evidence.asserts = [bad];
+      await writeFile(p, JSON.stringify(value), 'utf8');
+
+      const r = await status({ cwd: dir });
+      assert.equal(r.code, 0, r.text);
+      assert.equal(r.data.staleRefs.length, 0, JSON.stringify(r.data.staleRefs));
+      assert.equal(r.data.blockedRefs.length, 0, JSON.stringify(r.data.blockedRefs));
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

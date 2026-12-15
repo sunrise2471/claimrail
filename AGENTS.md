@@ -39,6 +39,8 @@
 | 报告要说清"没覆盖到哪里" | `observe/web.mjs` 的 `limitations`；`web` 命令把它打到屏幕上 |
 | 判定要能结构化交出去 | `check.mjs` 返回 `data`（schema=1）；`--json` 打印它，文本是同一份决策的视图 |
 | 申报无分叉要留审计线索 | `audit.mjs` + `check.mjs`：`forks: []` 且 diff 落在该类文件面上 → 审计项 + `emptyDeclaration`，不参与退出码 |
+| 轻量卡也要算候选代价，不能成为防塌缩旁路 | `card.mjs` 复用 `check.mjs` 的 `computeOptionsCosts`；`test/card.test.mjs` 的"选了更贵的候选"用例 |
+| status 的"待重锚"必须与 check 同判：唯一命中才算 | `status.mjs` 复用 `evidence.mjs` 的 `findAnchor`/`parseRepoRef`/`assertShape`（坏断言先跳过），读文件走 `makeCtx` 的 safeResolve；`test/status.test.mjs` 多处命中与坏断言用例 |
 | 报告必须带 name | `evidence.mjs` render 档：工具产物永远带 name，"没写"只可能是手写报告在绕开 |
 | init 不许替目标仓库决定忽略什么 | `cli.mjs` 的 init 只写六条自有产物路径（`memory/log.jsonl`、`memory/denied.json` 与 `.claimrail/` 四项，含登录态 `storage.json`——不忽略它，照协议做的用户会把 cookie 提交进 git），不用 `memory/` 吞掉目标仓库整个目录，也不写 `*.png` 通配 |
 | 宿主运行时状态不算工作改动 | `observe/git.mjs` 的 `HOST_NOISE`＝**只收实测过的 `.mimosa`**（`.claude`/`.cursor` 等常被用户有意跟踪为配置，收了会把真活藏起来）。过滤必须贯穿 untracked、diff ranges、以及整段 diff 文本：`changedLines` 在源头剔除前两者，`stripHostNoiseDiff` 剔文本给 `treeHash`/副作用扫描——只挡一路就会漏（`test/host-noise.test.mjs`，含 `.claude` 仍算工作改动的反向用例） |

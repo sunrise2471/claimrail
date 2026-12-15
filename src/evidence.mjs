@@ -19,7 +19,7 @@ const MAX_REPO_SPAN = 40; // 跨几十行就不是"那一处的做法"，是"这
 const includesAll = (text, asserts = []) =>
   asserts.every((a) => text.toLowerCase().includes(a.toLowerCase()));
 
-function assertShape(asserts) {
+export function assertShape(asserts) {
   if (!Array.isArray(asserts) || asserts.length === 0) return '没写声称要点，无从回验';
   const weak = asserts.filter((a) => typeof a !== 'string' || a.trim().length < MIN_ASSERT);
   if (weak.length) return `要点太短，出现过任何三个字符都算命中：${weak.join('、')}`;

@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 import { LEDGER_PATH, SNAPSHOT_PATH } from '../paths.mjs';
 import { gitRaw, gitState, gitToplevel, resolveRef } from '../observe/git.mjs';
-import { findAnchor, parseRepoRef } from '../evidence.mjs';
+import { assertShape, findAnchor, parseRepoRef } from '../evidence.mjs';
 import { makeCtx, readBaseline } from './check.mjs';
 
 function readJson(file) {
@@ -70,7 +70,10 @@ export async function status({ cwd = process.cwd(), ledger = LEDGER_PATH } = {})
     const ctx = makeCtx({ cwd: root, allowNet: false });
     for (const fork of value.forks ?? []) {
       const ev = fork.evidence;
-      if (!ev || ev.kind !== 'repo' || !Array.isArray(ev.asserts) || !ev.asserts.length) continue;
+      if (!ev || ev.kind !== 'repo') continue;
+      // check 会在 assertShape 拒掉坏断言；status 不猜——非字符串断言会让 findAnchor 崩，
+      // 短断言会把"check 早就拒了"误报成"待重锚/会拦"（2026-12-15 复审）。
+      if (assertShape(ev.asserts)) continue;
       const loc = parseRepoRef(ev.ref);
       if (!loc) continue;
       const whole = await ctx.readWholeFile(loc.file);
