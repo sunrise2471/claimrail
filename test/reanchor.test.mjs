@@ -46,6 +46,8 @@ test('重锚：断言在文件里命中多处 → 仍拦，不猜"那一处"', a
     const r = await verify(evidence('doc.md:3'), makeCtx({ cwd: dir, allowNet: false }));
     assert.equal(r.ok, false, r.why);
     assert.match(r.why, /不唯一/, r.why);
+    // 报错必须带命中行号：只说"多处"没法让人知道该把 ref 修到哪
+    assert.match(r.why, /命中 2 处.*1、5 行/, r.why);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

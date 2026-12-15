@@ -50,3 +50,26 @@ test('status：识别行号已漂移、断言仍在别处的证据（待重锚�
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test('status：多处命中不报"可自动重锚"——check 会拦，不能误导', async () => {
+  const dir = await repoWithEvidence();
+  try {
+    await writeFile(
+      join(dir, 'src', 'multi.tsx'),
+      ['没有断言的一行', 'scrollbar-gutter', '中间行', 'scrollbar-gutter'].join('\n'),
+      'utf8',
+    );
+    const p = join(dir, '.claimrail', 'decisions.json');
+    const value = JSON.parse(await readFile(p, 'utf8'));
+    value.forks[0].evidence.ref = 'src/multi.tsx:1';
+    await writeFile(p, JSON.stringify(value), 'utf8');
+
+    const r = await status({ cwd: dir });
+    assert.equal(r.code, 0, r.text);
+    assert.equal(r.data.staleRefs.length, 0, JSON.stringify(r.data.staleRefs));
+    assert.equal(r.data.blockedRefs.length, 1, JSON.stringify(r.data.blockedRefs));
+    assert.match(r.text, /无法唯一重锚/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

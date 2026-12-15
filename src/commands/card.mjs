@@ -11,7 +11,7 @@ import { verifyAll } from '../evidence.mjs';
 import { observe, observeContext } from '../observe/index.mjs';
 import { enrich, decide } from '../gate.mjs';
 import { changedLines, diffSince, gitState, gitToplevel, newestTrackedMtime, stripHostNoiseDiff } from '../observe/git.mjs';
-import { makeCtx } from './check.mjs';
+import { makeCtx, computeOptionsCosts } from './check.mjs';
 
 const MAX_CARD_FORKS = 20;
 
@@ -83,15 +83,19 @@ export async function card({ cwd = process.cwd(), ledger, allowNet = false } = {
     for (const fork of value.forks ?? []) {
       observations.push(await observe(fork.target, { context: obsCtx }));
     }
+    // 防塌缩检查在轻量卡里同样要生效：只验分叉证据、不算候选代价，
+    // 会让"申报 low、候选实际更贵"的分叉静默拿到 ✓。
+    const optionsCosts = await computeOptionsCosts(value.forks ?? [], { verifications, obsCtx });
 
-    const enriched = enrich(value, { observations, verifications });
-    const d = decide(enriched, { humanPresent: true });
+    const enriched = enrich(value, { observations, verifications, optionsCosts });
+    const d = decide(enriched, { humanPresent: true, noForkReason: value.no_fork_reason ?? null });
     const data = {
       schema: 1,
       action: d.action,
       task_class: value.task_class,
       total: d.total,
       metrics: d.metrics,
+      no_fork_reason: value.no_fork_reason ?? null,
       questions: d.questions,
       unverified: d.unverified,
       violations: d.violations,
@@ -115,6 +119,18 @@ export async function card({ cwd = process.cwd(), ledger, allowNet = false } = {
       lines.push(`${i + 1}. ${f.fork}${f.where ? ` · ${f.where}` : ''}`);
       lines.push(`   候选 ${f.options.join(' | ')} → 已选 ${f.picked}`);
       lines.push(`   代价 ${f.cost} · ${flag} · ${f.evidenceWhy}`);
+    }
+    if (value.forks.length === 0) {
+      lines.push(`无分叉申报：${value.no_fork_reason ?? ''}`.trim());
+    }
+    if (d.violations.length) {
+      lines.push(`【被规则拦住 ${d.violations.length} 条】`);
+      for (const v of d.violations) {
+        lines.push(`  ${v.fork}：${v.rule}（程序算出更便宜的候选是 ${v.cheap}）`);
+      }
+    }
+    if (d.notEnabled.length) {
+      lines.push(`⚠ ${d.notEnabled.length} 条无证据分叉的候选代价未算出（候选缺 target），防塌缩检查未启用`);
     }
     lines.push(d.action === 'proceed' ? '✓ 可以继续' : '✗ 有待你定的关键决策——先问完再动手');
     return { code: d.action === 'proceed' ? 0 : 1, data, text: lines.join('\n') };

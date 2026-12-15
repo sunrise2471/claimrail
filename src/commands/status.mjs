@@ -5,7 +5,8 @@ import { resolve } from 'node:path';
 
 import { LEDGER_PATH, SNAPSHOT_PATH } from '../paths.mjs';
 import { gitRaw, gitState, gitToplevel, resolveRef } from '../observe/git.mjs';
-import { readBaseline } from './check.mjs';
+import { findAnchor, parseRepoRef } from '../evidence.mjs';
+import { makeCtx, readBaseline } from './check.mjs';
 
 function readJson(file) {
   try {
@@ -60,35 +61,33 @@ export async function status({ cwd = process.cwd(), ledger = LEDGER_PATH } = {})
   // 待重锚：行号已过期、但断言内容还在文件别处的条目。
   // 这类不会拦交付（check 会自动重锚），但它们是"台账正在腐化"的早期信号，
   // 值得在 status 里可见——不阻塞，只让人知道有多少指针已经漂了。
+  // 与 check 共用 evidence.mjs 的 findAnchor/parseRepoRef：唯一命中才算"会自动重锚"，
+  // 多处命中或断言消失时 check 会真拦，不能在这里报成"可自动修复"（2026-12-15 审查）。
+  // 读文件走 makeCtx 的 safeResolve：台账损坏时不许把 status 变成仓库外读文件的入口。
   const staleRefs = [];
+  const blockedRefs = [];
   if (git === 'repo') {
+    const ctx = makeCtx({ cwd: root, allowNet: false });
     for (const fork of value.forks ?? []) {
       const ev = fork.evidence;
       if (!ev || ev.kind !== 'repo' || !Array.isArray(ev.asserts) || !ev.asserts.length) continue;
-      const m = /^(.+?):(\d+)(?:-(\d+))?$/.exec(String(ev.ref ?? ''));
-      if (!m) continue;
-      const from = Number(m[2]);
-      const to = m[3] === undefined ? from : Number(m[3]);
-      let whole;
-      try {
-        whole = readFileSync(resolve(root, m[1]), 'utf8');
-      } catch {
-        continue; // 文件没了不算"待重锚"，check 会按真失败拦
-      }
+      const loc = parseRepoRef(ev.ref);
+      if (!loc) continue;
+      const whole = await ctx.readWholeFile(loc.file);
+      if (typeof whole !== 'string') continue; // 文件没了不算"待重锚"，check 会按真失败拦
       const lines = whole.split(/\r?\n/);
-      const window = lines.slice(from - 1, to).join('\n').toLowerCase();
-      const ok = ev.asserts.every((a) => window.includes(String(a).toLowerCase()));
-      if (ok) continue;
-      // 断言还在别处 → 待重锚；完全找不到 → 真失效，由 check 拦，不重复计
-      const span = to - from + 1;
-      const found = lines.some((_, i) =>
-        ev.asserts.every((a) => lines.slice(i, i + span).join('\n').toLowerCase().includes(String(a).toLowerCase())),
-      );
-      if (found) staleRefs.push(String(ev.ref));
+      const window = lines.slice(loc.from - 1, loc.to).join('\n').toLowerCase();
+      if (ev.asserts.every((a) => window.includes(String(a).toLowerCase()))) continue;
+      const hits = findAnchor(lines, ev.asserts, loc.to - loc.from + 1);
+      if (hits.length === 1) staleRefs.push(String(ev.ref));
+      else blockedRefs.push(String(ev.ref));
     }
   }
   if (staleRefs.length) {
     warnings.push(`${staleRefs.length} 条证据行号已漂移（断言仍在文件别处）：check 会自动重锚，可择机把 ref 更新为新行号`);
+  }
+  if (blockedRefs.length) {
+    warnings.push(`${blockedRefs.length} 条证据行号已漂移且无法唯一重锚（check 会拦）：${blockedRefs.slice(0, 3).join('、')}${blockedRefs.length > 3 ? ' 等' : ''}`);
   }
 
   const data = {
@@ -102,6 +101,7 @@ export async function status({ cwd = process.cwd(), ledger = LEDGER_PATH } = {})
     last_delivery: last,
     cards,
     staleRefs,
+    blockedRefs,
     git,
     warnings,
   };
