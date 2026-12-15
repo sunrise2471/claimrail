@@ -1,5 +1,9 @@
 # claimrail
 
+[![ci](https://github.com/sunrise2471/claimrail/actions/workflows/ci.yml/badge.svg)](https://github.com/sunrise2471/claimrail/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/sunrise2471/claimrail)](https://github.com/sunrise2471/claimrail/releases)
+[![license](https://img.shields.io/github/license/sunrise2471/claimrail)](LICENSE)
+
 > New here? Start with the [product introduction](docs/INTRO.md).
 
 English | [中文](README.zh-CN.md)

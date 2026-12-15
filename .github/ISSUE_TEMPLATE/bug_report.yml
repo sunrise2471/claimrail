@@ -1,0 +1,40 @@
+name: Bug 报告
+description: 判定错误、误报、崩溃或 hook/web 行为异常
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: 命令与输出
+      description: 跑了什么（check / hook / web / card …）以及完整输出
+      render: text
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: claimrail 版本
+      description: `claimrail --version` 或 package.json 里的版本
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: Node 版本与系统
+      placeholder: node 24 / Windows 11
+    validations:
+      required: true
+
+  - type: textarea
+    id: ledger
+    attributes:
+      label: 最小台账片段
+      description: 能复现问题的最小 `.claimrail/decisions.json`（请脱敏）
+      render: json
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望的判定
+      description: 为什么现在的结果不对（引用规则或文档更好）
