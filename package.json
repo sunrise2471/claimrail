@@ -25,9 +25,9 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/1yang2471/claimrail.git"
+    "url": "https://github.com/sunrise2471/claimrail.git"
   },
-  "homepage": "https://github.com/1yang2471/claimrail#readme",
+  "homepage": "https://github.com/sunrise2471/claimrail#readme",
   "peerDependencies": {
     "playwright": "^1.40.0"
   },

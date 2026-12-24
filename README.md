@@ -32,7 +32,7 @@ It does not make AI tasteful. It stops AI from passing off guesses as evidence.
 Not on npm yet (`npm view claimrail` returns 404). Install from source:
 
 ```bash
-git clone https://github.com/1yang2471/claimrail.git
+git clone https://github.com/sunrise2471/claimrail.git
 cd claimrail && npm install && npm link   # puts the claimrail command on PATH
 ```
 
@@ -108,7 +108,7 @@ The full `hook` (runs `check` on every delivery and re-verifies every evidence i
 
 ```yaml
 - uses: actions/checkout@v4
-- run: git clone https://github.com/1yang2471/claimrail.git _claimrail && npm install --prefix _claimrail
+- run: git clone https://github.com/sunrise2471/claimrail.git _claimrail && npm install --prefix _claimrail
 - run: node _claimrail/src/cli.mjs check --cwd . --unattended --json
 ```
 

@@ -43,7 +43,7 @@ claimrail 把"交付前"变成一个**有退出码的关卡**：以上每一句�
 前提：一个 git 仓库，Node 20+（`package.json` 的 `engines` 要求）。
 
 ```bash
-git clone https://github.com/1yang2471/claimrail.git
+git clone https://github.com/sunrise2471/claimrail.git
 cd claimrail && npm install && npm link     # 让 claimrail 命令进 PATH
 ```
 

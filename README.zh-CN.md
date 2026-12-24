@@ -28,7 +28,7 @@ claimrail 默认只在**关键决策**（高代价、不可逆、用户可见）
 当前未发布到 npm（`npm view claimrail` 返回 404）。从源码安装：
 
 ```bash
-git clone https://github.com/1yang2471/claimrail.git
+git clone https://github.com/sunrise2471/claimrail.git
 cd claimrail && npm install && npm link   # npm link 让 claimrail 命令进 PATH
 ```
 
@@ -102,7 +102,7 @@ Stop 钩子（ZCode 的 `~/.zcode/cli/config.json`）：
 
 ```yaml
 - uses: actions/checkout@v4
-- run: git clone https://github.com/1yang2471/claimrail.git _claimrail && npm install --prefix _claimrail
+- run: git clone https://github.com/sunrise2471/claimrail.git _claimrail && npm install --prefix _claimrail
 - run: node _claimrail/src/cli.mjs check --cwd . --unattended --json
 ```
 （CI 里没有 Stop 钩子：`check` 的退出码就是门，沿用旧台账的 stale 拦截只在钩子层成立。）
